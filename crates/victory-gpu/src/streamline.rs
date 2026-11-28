@@ -17,12 +17,14 @@
 //!   ultraperformance) is the render scale the app patches the title's
 //!   renderer to; the DLSS mode follows the sizes the title then passes.
 //!   `VICTORY_DLSS_PRESET` (default, j, k, l, m) picks the model.
-//! - `VICTORY_FRAMEGEN=1`: DLSS Frame Generation (2x) on our present. The
-//!   device's direct queue and the swap chain are made through Streamline's
-//!   proxies; every present tags the depth and motion vectors of the last
-//!   upscaling submitted before it, with constants made from it, and sends
-//!   the latency markers Frame Generation needs (Reflex on). Needs the line
-//!   of submissions (`VICTORY_THIN=1` or `VICTORY_ASYNC_SUBMIT=1`).
+//! - `VICTORY_FRAMEGEN=1`: DLSS Frame Generation on our present, 2x unless
+//!   `VICTORY_FRAMEGEN_X` is 3 to 6 (multi frame generation: an RTX 50, or
+//!   MFG Unlocker loaded first on an RTX 20 or 30). The device's direct
+//!   queue and the swap chain are made through Streamline's proxies; every
+//!   present tags the depth and motion vectors of the last upscaling
+//!   submitted before it, with constants made from it, and sends the latency
+//!   markers Frame Generation needs (Reflex on). Needs the line of
+//!   submissions (`VICTORY_THIN=1` or `VICTORY_ASYNC_SUBMIT=1`).
 //! - `VICTORY_REFLEX=on` (or `1`) or `boost`: Reflex by itself, whenever
 //!   Streamline is loaded for one of the two above, with or without frame
 //!   generation: `slReflexSleep` where the title asks for the reading that
@@ -493,6 +495,11 @@ fn load_and_init(asked: &Asked) -> Result<Available, String> {
         preset = asked.preset,
         "Streamline loaded (manual hooking, no downloads)"
     );
+    if framegen && adapter.as_ref().is_some_and(|(name, _)| !name.is_empty() && !dlss_framegen_card(name)) {
+        tracing::warn!(
+            "DLSS Frame Generation is running on a card NVIDIA does not offer it for (RTX 40 and later): unlocked by a mod. If the game fails, turn the mod off (VICTORY_MFG_UNLOCKER=0)."
+        );
+    }
     let _ = PLAN.set(Plan { asked: asked.clone(), dlss, framegen, reflex });
     Ok(Available { dlss, framegen })
 }
@@ -558,6 +565,52 @@ unsafe extern "C" fn log_message(kind: u32, message: *const c_char) {
 fn wide(path: &Path) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
     path.as_os_str().encode_wide().chain([0]).collect()
+}
+
+/// The name of the card the title will run on (the launcher asks about MFG
+/// Unlocker only on an RTX 20 or 30).
+pub fn adapter_name() -> Option<String> {
+    default_adapter().map(|a| a.0)
+}
+
+/// Whether a card of this name runs DLSS Frame Generation without a mod: a
+/// GeForce RTX of the 40 or 50 series ("NVIDIA GeForce RTX 4070 SUPER",
+/// "... RTX 5090 Laptop GPU"), or a workstation card of those generations
+/// ("NVIDIA RTX 2000 Ada Generation", "NVIDIA RTX PRO 4000 Blackwell SFF
+/// Edition"). Not the older Quadro RTX 4000 to 8000 (Turing) or RTX A2000 to
+/// A6000 (Ampere).
+pub fn dlss_framegen_card(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    if name.contains("QUADRO") {
+        return false;
+    }
+    if name.contains(" ADA") || name.contains("BLACKWELL") || name.contains("RTX PRO") {
+        return true;
+    }
+    let Some(at) = name.find("RTX") else { return false };
+    let model: String = name[at + 3..].trim_start().chars().take_while(char::is_ascii_digit).collect();
+    model.len() == 4 && (model.starts_with("40") || model.starts_with("50"))
+}
+
+/// Loads a mod's DLL into this process for good, logged as `what` (MFG
+/// Unlocker: it wraps NVIDIA's frame generation, so it is loaded before a
+/// device is made or Streamline loaded). `Err`: Windows' error code.
+pub fn load_mod(what: &str, path: &Path) -> Result<(), u32> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::System::LibraryLoader::LoadLibraryW;
+    let name = wide(path);
+    // SAFETY: a NUL-terminated path; the module stays loaded for the life of the process.
+    let (module, code) = unsafe {
+        let module = LoadLibraryW(name.as_ptr());
+        (module, if module.is_null() { GetLastError() } else { 0 })
+    };
+    if module.is_null() {
+        tracing::warn!(dll = %path.display(), code, "{what}: did not load");
+        Err(code)
+    } else {
+        tracing::info!(dll = %path.display(), "{what}: loaded");
+        Ok(())
+    }
 }
 
 /// The adapter a device made with no adapter named is on (the first), its
@@ -2062,8 +2115,9 @@ pub(crate) fn present_begins(frame: u64, planes: Planes<'_>) -> Option<Presentin
         // `VICTORY_FRAMEGEN_X=2..6`: frames shown for each one rendered (2 unless set), no more
         // than this card and driver generate (the state says how many: 5 on an RTX 50).
         let mut generated = wanted.max(2) - 1;
-        if on
-            && generated > 1
+        // Off too: Streamline refuses an off with more frames than the card
+        // makes ("invalid state"), and would be asked again at every present.
+        if generated > 1
             && let Some(get_state) = functions.dlssg_get_state
         {
             let mut state = abi::DlssgState::default();
@@ -2249,6 +2303,12 @@ pub(crate) fn present_ends(presenting: Option<Presenting>) {
         let code = unsafe { get_state(&viewport, &mut state, std::ptr::null()) };
         spent(T_STATE, asked);
         if code == 0 {
+            once!(
+                info,
+                shown_max = state.num_frames_to_generate_max.saturating_add(1),
+                dynamic_mfg = state.is_dynamic_mfg_supported != 0,
+                "DLSS multi frame generation: most frames this card shows for each one rendered, and whether it can change that while running"
+            );
             FG_PER.store(state.num_frames_actually_presented.max(1), Relaxed);
             FG_SHOWN.fetch_add(u64::from(state.num_frames_actually_presented), Relaxed);
             FG_SHOWN_ALL.fetch_add(u64::from(state.num_frames_actually_presented), Relaxed);
@@ -2331,7 +2391,8 @@ pub(crate) fn line(frames: f64) {
     }
     if plan.framegen {
         tracing::info!(
-            "DLSS Frame Generation: {on} presents with it on, {off} off, {shown} frames shown by it (status {:#x}){}",
+            "DLSS Frame Generation: {on} presents with it on, {off} off, {shown} frames shown by it ({}x asked, status {:#x}){}",
+            FG_TIMES.load(Relaxed),
             FG_STATUS.load(Relaxed),
             if FG_READY.load(Relaxed) && SWAP_CHAIN_PROXIED.load(Relaxed) { "" } else { "; not running (see above)" }
         );
@@ -2361,5 +2422,30 @@ pub(crate) fn line(frames: f64) {
                 "DLSS Frame Generation, colour without the interface, last ten lines: {copies} copies in front of the title's interface composite, {tagged} presents tagged with one, {missing} presents with frame generation on had none; {composites} interface composite draws into a presented texture ({again} after a copy in their list), {others} draws of other pipelines into one"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::dlss_framegen_card;
+
+    #[test]
+    fn cards_with_dlss_frame_generation() {
+        assert!(dlss_framegen_card("NVIDIA GeForce RTX 5070"));
+        assert!(dlss_framegen_card("NVIDIA GeForce RTX 4070 SUPER"));
+        assert!(dlss_framegen_card("NVIDIA GeForce RTX 5090 Laptop GPU"));
+        assert!(!dlss_framegen_card("NVIDIA GeForce RTX 3080 Ti"));
+        assert!(!dlss_framegen_card("NVIDIA GeForce RTX 2060"));
+        assert!(!dlss_framegen_card("NVIDIA GeForce GTX 1080"));
+        assert!(!dlss_framegen_card("AMD Radeon RX 7900 XTX"));
+        assert!(!dlss_framegen_card("Intel(R) Arc(TM) A770 Graphics"));
+        assert!(!dlss_framegen_card(""));
+        assert!(dlss_framegen_card("NVIDIA RTX PRO 4000 Blackwell SFF Edition"));
+        assert!(dlss_framegen_card("NVIDIA RTX 2000 Ada Generation"));
+        assert!(dlss_framegen_card("NVIDIA RTX 6000 Ada Generation"));
+        assert!(!dlss_framegen_card("Quadro RTX 5000"));
+        assert!(!dlss_framegen_card("NVIDIA Quadro RTX 4000"));
+        assert!(!dlss_framegen_card("NVIDIA RTX A4500"));
+        assert!(!dlss_framegen_card("NVIDIA RTX A2000 12GB"));
     }
 }

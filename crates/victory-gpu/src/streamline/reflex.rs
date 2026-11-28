@@ -54,7 +54,11 @@ impl Reflex {
             "" | "0" | "off" => None,
             "1" | "on" => Some(Reflex::On),
             "boost" => Some(Reflex::Boost),
-            _ => return Err(format!("VICTORY_REFLEX={value}: not one of on, 1, boost, off, 0")),
+            _ => {
+                return Err(format!(
+                    "VICTORY_REFLEX={value}: not one of on, 1, boost, off, 0"
+                ));
+            }
         })
     }
 
@@ -121,7 +125,11 @@ impl Markers {
 
     /// Their `sl::PCLMarker` values, in the order they are to be sent.
     pub fn iter(self) -> impl Iterator<Item = u32> {
-        ORDER.iter().enumerate().filter(move |(stage, _)| self.0 & (1 << stage) != 0).map(|(_, &marker)| marker)
+        ORDER
+            .iter()
+            .enumerate()
+            .filter(move |(stage, _)| self.0 & (1 << stage) != 0)
+            .map(|(_, &marker)| marker)
     }
 }
 
@@ -185,7 +193,11 @@ pub(crate) struct Gap {
 }
 
 impl Gap {
-    const ZERO: Gap = Gap { count: 0, sum_us: 0, longest_us: 0 };
+    const ZERO: Gap = Gap {
+        count: 0,
+        sum_us: 0,
+        longest_us: 0,
+    };
 
     fn add(&mut self, us: u64) {
         self.count = self.count.saturating_add(1);
@@ -492,7 +504,10 @@ impl Frames {
     /// The markers frame `index` owes up to `stage`, now sent; none if the
     /// frame is over.
     pub fn reach(&mut self, index: u32, stage: Stage) -> Markers {
-        self.live.iter_mut().find(|f| f.index == index).map_or(Markers(0), |f| f.reach(stage))
+        self.live
+            .iter_mut()
+            .find(|f| f.index == index)
+            .map_or(Markers(0), |f| f.reach(stage))
     }
 
     /// The title asks for a pad or keyboard reading on `thread` at `now`,
@@ -529,7 +544,9 @@ impl Frames {
             // how long after that frame's first submission.
             self.counts.openings_by_thread[usize::from(frame.thread != thread)] += 1;
             if frame.submitted {
-                self.counts.submit_to_open.add(now.saturating_sub(frame.submitted_at));
+                self.counts
+                    .submit_to_open
+                    .add(now.saturating_sub(frame.submitted_at));
             }
         }
         let index = self.push(0, 0, false, thread, now);
@@ -572,10 +589,15 @@ impl Frames {
     /// called (never a simulation no origin wait has taken). Which of the
     /// two ended a frame's simulation is counted, for the line.
     pub fn submit(&mut self, origin: u64, thread: u32, now: u64) -> Option<(u32, Markers)> {
-        let tagged = (origin != 0).then(|| self.live.iter().position(|f| f.origin == origin)).flatten();
+        let tagged = (origin != 0)
+            .then(|| self.live.iter().position(|f| f.origin == origin))
+            .flatten();
         let at = match tagged {
             Some(at) => at,
-            None => self.live.iter().rposition(|f| f.begun && f.started() && f.present == 0)?,
+            None => self
+                .live
+                .iter()
+                .rposition(|f| f.begun && f.started() && f.present == 0)?,
         };
         let frame = &mut self.live[at];
         let first = !frame.submitted;
@@ -583,7 +605,9 @@ impl Frames {
             frame.submitted = true;
             frame.submitted_at = now;
             self.counts.first_submits_by_thread[usize::from(frame.thread != thread)] += 1;
-            self.counts.origin_to_submit.add(now.saturating_sub(frame.at));
+            self.counts
+                .origin_to_submit
+                .add(now.saturating_sub(frame.at));
         }
         // A frame still in its sleep has no simulation to end. (At the
         // origin wait that cannot be: the title has not got the token yet.
@@ -617,7 +641,9 @@ impl Frames {
     /// still in its sleep may be presented, and then sends what it owes at
     /// the present.)
     pub fn title_presents(&mut self, present: u64, origin: u64, thread: u32) {
-        let tagged = (origin != 0).then(|| self.live.iter().position(|f| f.origin == origin)).flatten();
+        let tagged = (origin != 0)
+            .then(|| self.live.iter().position(|f| f.origin == origin))
+            .flatten();
         let at = match tagged {
             Some(at) if self.live[at].present == 0 => {
                 self.counts.by_token += 1;
@@ -631,7 +657,13 @@ impl Frames {
                 return;
             }
             None => {
-                let Some(at) = self.live.iter().rposition(|f| f.begun && f.started() && f.present == 0) else { return };
+                let Some(at) = self
+                    .live
+                    .iter()
+                    .rposition(|f| f.begun && f.started() && f.present == 0)
+                else {
+                    return;
+                };
                 self.counts.by_order += 1;
                 at
             }
@@ -694,7 +726,9 @@ impl Frames {
     /// The present of frame `index` returned: its last marker, and the frame
     /// is over.
     pub fn presented(&mut self, index: u32) -> Markers {
-        let Some(at) = self.live.iter().position(|f| f.index == index) else { return Markers(0) };
+        let Some(at) = self.live.iter().position(|f| f.index == index) else {
+            return Markers(0);
+        };
         let owed = self.live[at].reach(Stage::PresentEnd);
         self.live.remove(at);
         owed
@@ -763,7 +797,10 @@ pub(crate) fn latency(reports: &[abi::ReflexReport]) -> Option<Latency> {
     let mut frames = 0u64;
     let mut sums = [0u64; 3];
     for report in reports {
-        if report.frame_id == 0 || report.sim_start_time == 0 || report.gpu_render_end_time <= report.sim_start_time {
+        if report.frame_id == 0
+            || report.sim_start_time == 0
+            || report.gpu_render_end_time <= report.sim_start_time
+        {
             continue;
         }
         frames += 1;
@@ -797,8 +834,13 @@ mod tests {
     /// A frame the title begins with no reading before it (it sleeps at the
     /// origin wait), whose sleep returned: its index.
     fn paced(frames: &mut Frames, origin: u64, now: u64) -> u32 {
-        let Begin::Paced(index) = frames.begin(origin, ORIGIN, now) else { panic!("not paced at the origin wait") };
-        assert_eq!(sent(frames.reach(index, Stage::SimulationStart)), [abi::SIMULATION_START]);
+        let Begin::Paced(index) = frames.begin(origin, ORIGIN, now) else {
+            panic!("not paced at the origin wait")
+        };
+        assert_eq!(
+            sent(frames.reach(index, Stage::SimulationStart)),
+            [abi::SIMULATION_START]
+        );
         index
     }
 
@@ -830,7 +872,9 @@ mod tests {
         assert_eq!(Reflex::from_switch(Some("1")), Ok(Some(Reflex::On)));
         assert_eq!(Reflex::from_switch(Some(" ON ")), Ok(Some(Reflex::On)));
         assert_eq!(Reflex::from_switch(Some("boost")), Ok(Some(Reflex::Boost)));
-        assert!(Reflex::from_switch(Some("fast")).is_err_and(|why| why.contains("VICTORY_REFLEX=fast")));
+        assert!(
+            Reflex::from_switch(Some("fast")).is_err_and(|why| why.contains("VICTORY_REFLEX=fast"))
+        );
         // The modes of `sl_reflex.h`: low latency 1, with boost 2.
         assert_eq!(Reflex::On.sl_mode(), 1);
         assert_eq!(Reflex::Boost.sl_mode(), 2);
@@ -845,7 +889,10 @@ mod tests {
         assert_eq!(frames.begin(41, ORIGIN, 0), Begin::Paced(frame));
         // In its sleep nothing is the frame's yet.
         assert_eq!(frames.submit(0, ORIGIN, 0), None);
-        assert_eq!(sent(frames.reach(frame, Stage::SimulationStart)), [abi::SIMULATION_START]);
+        assert_eq!(
+            sent(frames.reach(frame, Stage::SimulationStart)),
+            [abi::SIMULATION_START]
+        );
         assert!(frames.reach(frame, Stage::SimulationStart).is_empty());
         // The first submission ends the simulation and begins the submissions.
         assert_eq!(
@@ -857,20 +904,48 @@ mod tests {
         // The present: the submissions end where it begins.
         frames.title_presents(7, 41, ORIGIN);
         assert_eq!(frames.presenting(7), frame);
-        assert_eq!(sent(frames.reach(frame, Stage::SubmitEnd)), [abi::RENDER_SUBMIT_END]);
-        assert_eq!(sent(frames.reach(frame, Stage::PresentStart)), [abi::PRESENT_START]);
+        assert_eq!(
+            sent(frames.reach(frame, Stage::SubmitEnd)),
+            [abi::RENDER_SUBMIT_END]
+        );
+        assert_eq!(
+            sent(frames.reach(frame, Stage::PresentStart)),
+            [abi::PRESENT_START]
+        );
         assert_eq!(sent(frames.presented(frame)), [abi::PRESENT_END]);
         // The frame is over.
         assert!(frames.presented(frame).is_empty());
         assert!(frames.reach(frame, Stage::PresentEnd).is_empty());
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.origin_sleeps, counts.adopted, counts.unpaced), (1, 1, 0, 0));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.origin_sleeps,
+                counts.adopted,
+                counts.unpaced
+            ),
+            (1, 1, 0, 0)
+        );
         assert_eq!((counts.sampled, counts.opened, counts.by_token), (0, 0, 1));
-        assert_eq!((counts.unsubmitted, counts.unbegun, counts.by_order, counts.never_presented), (0, 0, 0, 0));
+        assert_eq!(
+            (
+                counts.unsubmitted,
+                counts.unbegun,
+                counts.by_order,
+                counts.never_presented
+            ),
+            (0, 0, 0, 0)
+        );
         // One submission ended the simulation, an untagged one; those after
         // it are not counted.
-        assert_eq!((counts.submitted_by_token, counts.submitted_by_order), (0, 1));
-        assert_eq!((counts.first_submits_by_thread, counts.presents_by_thread), ([1, 0], [1, 0]));
+        assert_eq!(
+            (counts.submitted_by_token, counts.submitted_by_order),
+            (0, 1)
+        );
+        assert_eq!(
+            (counts.first_submits_by_thread, counts.presents_by_thread),
+            ([1, 0], [1, 0])
+        );
         assert_eq!(frames.take_counts(), Counts::default());
     }
 
@@ -888,7 +963,10 @@ mod tests {
         // The reading opens a simulation with the next index (the sleep is
         // made now); its start and its input sample go when the sleep is over.
         assert_eq!(frames.sample(READER, 20), Sample::Open(2));
-        assert_eq!(sent(frames.sampled(2, 25)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+        assert_eq!(
+            sent(frames.sampled(2, 25)),
+            [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+        );
         // A second reading of the same simulation (another kind, another
         // device) is part of it: no second sleep, nothing sent.
         assert_eq!(frames.sample(READER, 26), Sample::Belongs);
@@ -910,26 +988,84 @@ mod tests {
         // the present (frame generation's constants get it too).
         assert_eq!(present(&mut frames, 2, 2), (2, AT_PRESENT.to_vec()));
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.adopted, counts.origin_sleeps, counts.unpaced), (2, 1, 1, 0));
-        assert_eq!((counts.sampled, counts.opened, counts.belongs, counts.held_back, counts.other_thread), (1, 2, 1, 1, 0));
-        assert_eq!((counts.by_token, counts.submitted_by_token, counts.lost, counts.stale), (2, 2, 0, 0));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.adopted,
+                counts.origin_sleeps,
+                counts.unpaced
+            ),
+            (2, 1, 1, 0)
+        );
+        assert_eq!(
+            (
+                counts.sampled,
+                counts.opened,
+                counts.belongs,
+                counts.held_back,
+                counts.other_thread
+            ),
+            (1, 2, 1, 1, 0)
+        );
+        assert_eq!(
+            (
+                counts.by_token,
+                counts.submitted_by_token,
+                counts.lost,
+                counts.stale
+            ),
+            (2, 2, 0, 0)
+        );
         // The readings were on another thread than the origin wait's; the
         // submissions and presents on its own.
         assert_eq!(counts.openings_by_thread, [0, 2]);
-        assert_eq!((counts.first_submits_by_thread, counts.presents_by_thread), ([2, 0], [2, 0]));
-        assert_eq!(counts.origin_to_submit, Gap { count: 2, sum_us: 10 + 2, longest_us: 10 });
-        assert_eq!(counts.submit_to_open, Gap { count: 2, sum_us: 10 + 8, longest_us: 10 });
+        assert_eq!(
+            (counts.first_submits_by_thread, counts.presents_by_thread),
+            ([2, 0], [2, 0])
+        );
+        assert_eq!(
+            counts.origin_to_submit,
+            Gap {
+                count: 2,
+                sum_us: 10 + 2,
+                longest_us: 10
+            }
+        );
+        assert_eq!(
+            counts.submit_to_open,
+            Gap {
+                count: 2,
+                sum_us: 10 + 8,
+                longest_us: 10
+            }
+        );
         // (From the end of the reading's sleep.)
-        assert_eq!(counts.open_to_adopt, Gap { count: 1, sum_us: 5, longest_us: 5 });
+        assert_eq!(
+            counts.open_to_adopt,
+            Gap {
+                count: 1,
+                sum_us: 5,
+                longest_us: 5
+            }
+        );
 
         // From here on every frame has its input sample, and the indexes
         // the host presents keep rising.
         let mut shown = 2;
         for origin in 3..40u64 {
             let now = origin * 1000;
-            assert_eq!(sent(frames.sampled(origin as u32, now)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
-            let Begin::Adopted(index) = frames.begin(origin, ORIGIN, now + 100) else { panic!("not adopted") };
-            assert!(frames.submit(origin, ORIGIN, now + 200).is_some_and(|(i, _)| i == index));
+            assert_eq!(
+                sent(frames.sampled(origin as u32, now)),
+                [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+            );
+            let Begin::Adopted(index) = frames.begin(origin, ORIGIN, now + 100) else {
+                panic!("not adopted")
+            };
+            assert!(
+                frames
+                    .submit(origin, ORIGIN, now + 200)
+                    .is_some_and(|(i, _)| i == index)
+            );
             assert!(matches!(frames.sample(READER, now + 300), Sample::Open(_)));
             let (presented, markers) = present(&mut frames, origin, origin);
             assert_eq!(markers, AT_PRESENT);
@@ -938,7 +1074,15 @@ mod tests {
         }
         let counts = frames.take_counts();
         assert_eq!((counts.begun, counts.adopted, counts.sampled), (37, 37, 37));
-        assert_eq!((counts.origin_sleeps, counts.unpaced, counts.held_back, counts.never_presented), (0, 0, 0, 0));
+        assert_eq!(
+            (
+                counts.origin_sleeps,
+                counts.unpaced,
+                counts.held_back,
+                counts.never_presented
+            ),
+            (0, 0, 0, 0)
+        );
     }
 
     /// One title frame in the world's order, `length` microseconds from
@@ -948,12 +1092,20 @@ mod tests {
     fn frame(frames: &mut Frames, origin: u64, now: u64, reads: bool) -> (Begin, u32) {
         let begin = frames.begin(origin, ORIGIN, now);
         if let Begin::Paced(index) | Begin::Unpaced(index) = begin {
-            assert_eq!(sent(frames.reach(index, Stage::SimulationStart)), [abi::SIMULATION_START]);
+            assert_eq!(
+                sent(frames.reach(index, Stage::SimulationStart)),
+                [abi::SIMULATION_START]
+            );
         }
         frames.submit(origin, ORIGIN, now + 100);
         if reads {
-            let Sample::Open(opened) = frames.sample(READER, now + 200) else { panic!("not opened") };
-            assert_eq!(sent(frames.sampled(opened, now + 300)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+            let Sample::Open(opened) = frames.sample(READER, now + 200) else {
+                panic!("not opened")
+            };
+            assert_eq!(
+                sent(frames.sampled(opened, now + 300)),
+                [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+            );
         }
         let (index, markers) = present(frames, origin, origin);
         assert_eq!(markers, AT_PRESENT);
@@ -980,7 +1132,15 @@ mod tests {
             shown = index;
         }
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.adopted, counts.unpaced, counts.origin_sleeps), (40, 37, 2, 1));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.adopted,
+                counts.unpaced,
+                counts.origin_sleeps
+            ),
+            (40, 37, 2, 1)
+        );
     }
 
     #[test]
@@ -999,7 +1159,15 @@ mod tests {
             }
         }
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.adopted, counts.unpaced, counts.origin_sleeps), (200, 19, 0, 181));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.adopted,
+                counts.unpaced,
+                counts.origin_sleeps
+            ),
+            (200, 19, 0, 181)
+        );
         // Every frame had one sleep, at the reading or at the origin wait.
         assert_eq!(counts.adopted + counts.origin_sleeps, counts.begun);
 
@@ -1009,7 +1177,10 @@ mod tests {
             frame(&mut frames, origin, origin * 2_500, origin % 2 == 0);
         }
         let counts = frames.take_counts();
-        assert_eq!((counts.adopted, counts.unpaced, counts.origin_sleeps), (30, 0, 30));
+        assert_eq!(
+            (counts.adopted, counts.unpaced, counts.origin_sleeps),
+            (30, 0, 30)
+        );
     }
 
     #[test]
@@ -1019,23 +1190,38 @@ mod tests {
         let mut frames = Frames::new();
         let first = paced(&mut frames, 1, 0);
         frames.submit(1, ORIGIN, 1_000);
-        let Sample::Open(mut opened) = frames.sample(READER, 2_000) else { panic!("not opened") };
-        assert_eq!(sent(frames.sampled(opened, 3_000)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+        let Sample::Open(mut opened) = frames.sample(READER, 2_000) else {
+            panic!("not opened")
+        };
+        assert_eq!(
+            sent(frames.sampled(opened, 3_000)),
+            [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+        );
         // A later reading of the same simulation is part of it.
         assert_eq!(frames.sample(READER, 200_000), Sample::Belongs);
         let mut shown = present(&mut frames, 1, 1).0;
         assert_eq!(shown, first);
         let mut now = 0;
-        for (n, length) in [300_000u64, 370_000, 400_000, 330_000, 390_000, 360_000].into_iter().enumerate() {
+        for (n, length) in [300_000u64, 370_000, 400_000, 330_000, 390_000, 360_000]
+            .into_iter()
+            .enumerate()
+        {
             let origin = n as u64 + 2;
             now += length;
             assert_eq!(frames.begin(origin, ORIGIN, now), Begin::Adopted(opened));
             assert_eq!(
-                frames.submit(origin, ORIGIN, now + 1_000).map(|(i, m)| (i, sent(m))),
+                frames
+                    .submit(origin, ORIGIN, now + 1_000)
+                    .map(|(i, m)| (i, sent(m))),
                 Some((opened, vec![abi::SIMULATION_END, abi::RENDER_SUBMIT_START]))
             );
-            let Sample::Open(next) = frames.sample(READER, now + 2_000) else { panic!("not opened") };
-            assert_eq!(sent(frames.sampled(next, now + 3_000)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+            let Sample::Open(next) = frames.sample(READER, now + 2_000) else {
+                panic!("not opened")
+            };
+            assert_eq!(
+                sent(frames.sampled(next, now + 3_000)),
+                [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+            );
             // Late in the frame, more than 250 ms after the opening: part
             // of it, not a second sleep.
             assert_eq!(frames.sample(READER, now + 290_000), Sample::Belongs);
@@ -1048,8 +1234,25 @@ mod tests {
         // The bound follows the frames: four of the last interval.
         assert_eq!(frames.stale_after_us(), 4 * 360_000);
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.adopted, counts.unpaced, counts.origin_sleeps), (7, 6, 0, 1));
-        assert_eq!((counts.opened, counts.sampled, counts.belongs, counts.stale, counts.lost), (7, 7, 7, 0, 0));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.adopted,
+                counts.unpaced,
+                counts.origin_sleeps
+            ),
+            (7, 6, 0, 1)
+        );
+        assert_eq!(
+            (
+                counts.opened,
+                counts.sampled,
+                counts.belongs,
+                counts.stale,
+                counts.lost
+            ),
+            (7, 7, 7, 0, 0)
+        );
     }
 
     #[test]
@@ -1064,7 +1267,16 @@ mod tests {
             present(&mut frames, origin, origin);
         }
         let counts = frames.take_counts();
-        assert_eq!((counts.begun, counts.origin_sleeps, counts.adopted, counts.unpaced, counts.opened), (20, 20, 0, 0, 0));
+        assert_eq!(
+            (
+                counts.begun,
+                counts.origin_sleeps,
+                counts.adopted,
+                counts.unpaced,
+                counts.opened
+            ),
+            (20, 20, 0, 0, 0)
+        );
     }
 
     #[test]
@@ -1098,7 +1310,10 @@ mod tests {
         // And now the first thread is the other one.
         assert_eq!(frames.sample(READER, 0), Sample::OtherThread);
         let counts = frames.take_counts();
-        assert_eq!((counts.opened, counts.other_thread), (2, 2 + HOLD as u32 - 1 + 1));
+        assert_eq!(
+            (counts.opened, counts.other_thread),
+            (2, 2 + HOLD as u32 - 1 + 1)
+        );
     }
 
     #[test]
@@ -1120,12 +1335,18 @@ mod tests {
         // sleep of its own.
         assert_eq!(frames.sample(READER, 30_001 + STALE_US), Sample::Open(4));
         assert!(frames.reach(3, Stage::PresentEnd).is_empty());
-        assert_eq!(sent(frames.sampled(4, 30_001 + STALE_US)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+        assert_eq!(
+            sent(frames.sampled(4, 30_001 + STALE_US)),
+            [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+        );
         // The origin wait takes the open simulation however long after it
         // comes: no time bound there.
         assert_eq!(frames.begin(3, ORIGIN, 5_000_000), Begin::Adopted(4));
         let counts = frames.take_counts();
-        assert_eq!((counts.stale, counts.opened, counts.belongs, counts.adopted), (1, 2, 1, 1));
+        assert_eq!(
+            (counts.stale, counts.opened, counts.belongs, counts.adopted),
+            (1, 2, 1, 1)
+        );
         // That gap is now the interval the next bound is made of.
         assert_eq!(frames.stale_after_us(), STALE_FRAMES * (5_000_000 - 20_000));
     }
@@ -1165,12 +1386,19 @@ mod tests {
         assert_eq!(frames.presenting(4), 3);
         assert_eq!(
             sent(frames.reach(3, Stage::PresentStart)),
-            [abi::SIMULATION_END, abi::RENDER_SUBMIT_START, abi::RENDER_SUBMIT_END, abi::PRESENT_START]
+            [
+                abi::SIMULATION_END,
+                abi::RENDER_SUBMIT_START,
+                abi::RENDER_SUBMIT_END,
+                abi::PRESENT_START
+            ]
         );
         assert_eq!(sent(frames.presented(3)), [abi::PRESENT_END]);
         shown.push(3);
         // The next origin wait has no simulation to take: a newer index.
-        let Begin::Paced(next) = frames.begin(3, ORIGIN, 40) else { panic!("not paced") };
+        let Begin::Paced(next) = frames.begin(3, ORIGIN, 40) else {
+            panic!("not paced")
+        };
         frames.reach(next, Stage::SimulationStart);
         frames.submit(3, ORIGIN, 41);
         let (index, markers) = present(&mut frames, 5, 3);
@@ -1199,14 +1427,20 @@ mod tests {
         // The sleep returns: start and input sample. A further reading of
         // the simulation opens no other (its frame's simulation has not
         // ended), and the next submission ends it.
-        assert_eq!(sent(frames.sampled(2, 0)), [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]);
+        assert_eq!(
+            sent(frames.sampled(2, 0)),
+            [abi::SIMULATION_START, abi::CONTROLLER_INPUT_SAMPLE]
+        );
         assert_eq!(frames.sample(READER, 0), Sample::HeldBack);
         assert_eq!(
             frames.submit(2, ORIGIN, 0).map(|(i, m)| (i, sent(m))),
             Some((2, vec![abi::SIMULATION_END, abi::RENDER_SUBMIT_START]))
         );
         let counts = frames.take_counts();
-        assert_eq!((counts.submitted_before_start, counts.sampled, counts.lost), (1, 1, 0));
+        assert_eq!(
+            (counts.submitted_before_start, counts.sampled, counts.lost),
+            (1, 1, 0)
+        );
     }
 
     #[test]
@@ -1223,14 +1457,28 @@ mod tests {
         assert_eq!(frames.presenting(2), 2);
         assert_eq!(
             sent(frames.reach(2, Stage::PresentStart)),
-            [abi::SIMULATION_START, abi::SIMULATION_END, abi::RENDER_SUBMIT_START, abi::RENDER_SUBMIT_END, abi::PRESENT_START]
+            [
+                abi::SIMULATION_START,
+                abi::SIMULATION_END,
+                abi::RENDER_SUBMIT_START,
+                abi::RENDER_SUBMIT_END,
+                abi::PRESENT_START
+            ]
         );
         // The sleep returns too late for an input sample.
         assert!(frames.sampled(2, 0).is_empty());
         assert_eq!(sent(frames.presented(2)), [abi::PRESENT_END]);
         assert!(frames.sampled(2, 0).is_empty());
         let counts = frames.take_counts();
-        assert_eq!((counts.sampled, counts.lost, counts.by_token, counts.unsubmitted), (0, 2, 2, 1));
+        assert_eq!(
+            (
+                counts.sampled,
+                counts.lost,
+                counts.by_token,
+                counts.unsubmitted
+            ),
+            (0, 2, 2, 1)
+        );
     }
 
     #[test]
@@ -1260,12 +1508,22 @@ mod tests {
         assert_eq!(frames.presenting(1), frame);
         assert_eq!(
             sent(frames.reach(frame, Stage::SubmitEnd)),
-            [abi::SIMULATION_END, abi::RENDER_SUBMIT_START, abi::RENDER_SUBMIT_END]
+            [
+                abi::SIMULATION_END,
+                abi::RENDER_SUBMIT_START,
+                abi::RENDER_SUBMIT_END
+            ]
         );
-        assert_eq!(sent(frames.reach(frame, Stage::PresentStart)), [abi::PRESENT_START]);
+        assert_eq!(
+            sent(frames.reach(frame, Stage::PresentStart)),
+            [abi::PRESENT_START]
+        );
         assert_eq!(sent(frames.presented(frame)), [abi::PRESENT_END]);
         let counts = frames.take_counts();
-        assert_eq!((counts.unsubmitted, counts.by_order, counts.by_token), (1, 1, 0));
+        assert_eq!(
+            (counts.unsubmitted, counts.by_order, counts.by_token),
+            (1, 1, 0)
+        );
     }
 
     #[test]
@@ -1275,7 +1533,13 @@ mod tests {
         let frame = frames.presenting(5);
         assert_eq!(
             sent(frames.reach(frame, Stage::PresentStart)),
-            [abi::SIMULATION_START, abi::SIMULATION_END, abi::RENDER_SUBMIT_START, abi::RENDER_SUBMIT_END, abi::PRESENT_START]
+            [
+                abi::SIMULATION_START,
+                abi::SIMULATION_END,
+                abi::RENDER_SUBMIT_START,
+                abi::RENDER_SUBMIT_END,
+                abi::PRESENT_START
+            ]
         );
         assert_eq!(sent(frames.presented(frame)), [abi::PRESENT_END]);
         // The next one has another index.
@@ -1298,7 +1562,9 @@ mod tests {
         // The title is two frames deep: 10 is being submitted while 11 is
         // simulated, and 12 is in its sleep.
         let [a, b] = [10, 11].map(|origin| paced(&mut frames, origin, 0));
-        let Begin::Paced(c) = frames.begin(12, ORIGIN, 0) else { panic!("not paced") };
+        let Begin::Paced(c) = frames.begin(12, ORIGIN, 0) else {
+            panic!("not paced")
+        };
         // A tagged submission is its token's frame's, an untagged one the
         // newest running frame's; neither is the sleeping frame's.
         assert_eq!(frames.submit(10, ORIGIN, 0).map(|(i, _)| i), Some(a));
@@ -1308,16 +1574,25 @@ mod tests {
         frames.title_presents(1, 10, ORIGIN);
         frames.title_presents(2, 11, ORIGIN);
         assert_eq!((frames.presenting(1), frames.presenting(2)), (a, b));
-        assert_eq!(sent(frames.reach(a, Stage::PresentStart)), [abi::RENDER_SUBMIT_END, abi::PRESENT_START]);
+        assert_eq!(
+            sent(frames.reach(a, Stage::PresentStart)),
+            [abi::RENDER_SUBMIT_END, abi::PRESENT_START]
+        );
         assert_eq!(sent(frames.presented(a)), [abi::PRESENT_END]);
         // The third frame's simulation starts only now.
-        assert_eq!(sent(frames.reach(c, Stage::SimulationStart)), [abi::SIMULATION_START]);
+        assert_eq!(
+            sent(frames.reach(c, Stage::SimulationStart)),
+            [abi::SIMULATION_START]
+        );
         assert_eq!(frames.submit(0, ORIGIN, 0).map(|(i, _)| i), Some(c));
         let counts = frames.take_counts();
         assert_eq!(counts.by_token, 2);
         // The first frame's simulation was ended by its token, the other
         // two's by order.
-        assert_eq!((counts.submitted_by_token, counts.submitted_by_order), (1, 2));
+        assert_eq!(
+            (counts.submitted_by_token, counts.submitted_by_order),
+            (1, 2)
+        );
     }
 
     #[test]
@@ -1327,7 +1602,10 @@ mod tests {
         // (A token of a frame that is over, or one the title makes itself.)
         assert_eq!(frames.submit(99, ORIGIN, 0).map(|(i, _)| i), Some(frame));
         let counts = frames.take_counts();
-        assert_eq!((counts.submitted_by_token, counts.submitted_by_order), (0, 1));
+        assert_eq!(
+            (counts.submitted_by_token, counts.submitted_by_order),
+            (0, 1)
+        );
         // With no frame running there is none to take, and none is counted.
         frames.title_presents(1, 5, ORIGIN);
         assert_eq!(frames.submit(0, ORIGIN, 0), None);
@@ -1351,7 +1629,9 @@ mod tests {
     #[test]
     fn frames_never_presented_are_let_go() {
         let mut frames = Frames::new();
-        let begun: Vec<u32> = (1..=3).map(|origin| paced(&mut frames, origin, 0)).collect();
+        let begun: Vec<u32> = (1..=3)
+            .map(|origin| paced(&mut frames, origin, 0))
+            .collect();
         // The title presents the third: the two before it are over.
         frames.title_presents(1, 3, ORIGIN);
         assert_eq!(frames.take_counts().never_presented, 2);
@@ -1381,7 +1661,12 @@ mod tests {
         reports[2].sim_start_time = 2_000_000;
         assert_eq!(
             latency(&reports),
-            Some(Latency { frames: 2, game_to_render: 40_000, gpu_frame_us: 10_000, gpu_active_render_us: 5_000 })
+            Some(Latency {
+                frames: 2,
+                game_to_render: 40_000,
+                gpu_frame_us: 10_000,
+                gpu_active_render_us: 5_000
+            })
         );
     }
 }

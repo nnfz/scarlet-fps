@@ -18,8 +18,9 @@ param(
     # Seconds after the start during which A is pressed by itself (0: off).
     [int]$AutoA = 0,
     # (Port of Kemerd/VIctory-NVIDIA-RT 60368f8, GPL-3.0.) DLSS frame generation: frames shown for each
-    # one rendered (2 to 6; 3 and more need an RTX 50), 0 off (the default). Needs NVIDIA's files
-    # (-StreamlineDir) and an RTX 40 or later; on another card it logs why and stays off.
+    # one rendered (2 to 6; 3 and more are multi frame generation and need an RTX 50, or -MfgUnlocker
+    # on an RTX 20 or 30), 0 off (the default). Needs NVIDIA's files (-StreamlineDir). On a card
+    # NVIDIA does not offer it for, it logs why and stays off unless MFG Unlocker is on.
     [ValidateSet(0, 2, 3, 4, 5, 6)][int]$FrameGen = 0,
     # DLSS in place of the title's upscaling. Unset: off, or 'quality' with -FrameGen (frame
     # generation takes its depth and motion vectors from the upscaling; on Series X only DLSS makes one).
@@ -30,7 +31,14 @@ param(
     # The folder with sl.interposer.dll and the rest of NVIDIA's files (Get-NVIDIA-DLSS.cmd of the
     # source puts them in nvidia-sdk\Streamline\bin\x64). Unset: looked for there, beside this
     # repository and under %LOCALAPPDATA%\victory.
-    [string]$StreamlineDir = ''
+    [string]$StreamlineDir = '',
+    # Someone else's mod (github.com/dashdogy/MFG-Unlocker): DLSS multi frame generation on RTX 20
+    # and 30 cards, which NVIDIA does not support. On, victory.exe downloads it once into
+    # %LOCALAPPDATA%\victory\mfg-unlocker and loads it before Streamline. Saved for later starts.
+    # `victory get-mfg` downloads it by hand. Backspace opens the mod's own menu.
+    [switch]$MfgUnlocker,
+    # Leave MFG Unlocker off for this start, and save that choice.
+    [switch]$NoMfgUnlocker
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -49,8 +57,9 @@ if (Get-Process victory -ErrorAction SilentlyContinue) {
     exit 1
 }
 
-# Clear inherited VICTORY_* except path overrides (keeps default save & cache)
-$keep = 'VICTORY_CONFIG', 'VICTORY_GAME_DIR', 'VICTORY_CACHE_DIR', 'VICTORY_DATA_DIR'
+# Clear inherited VICTORY_* except path overrides (keeps default save & cache).
+# VICTORY_MFG_UNLOCKER_DLL: a DLL of one's own, used when the unlocker is on.
+$keep = 'VICTORY_CONFIG', 'VICTORY_GAME_DIR', 'VICTORY_CACHE_DIR', 'VICTORY_DATA_DIR', 'VICTORY_HOME', 'VICTORY_MFG_UNLOCKER_DLL'
 Get-ChildItem Env:VICTORY_* -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $keep } | ForEach-Object { Remove-Item "Env:$($_.Name)" }
 
 $gameDir = Split-Path -Parent (Resolve-Path -LiteralPath $Game)
@@ -252,6 +261,9 @@ if ($FrameGen -gt 0 -or $Dlss -ne 'off') {
         if ($Reflex -ne 'off') { $set.VICTORY_REFLEX = $Reflex }
     }
 }
+if ($MfgUnlocker -and $NoMfgUnlocker) { throw '-MfgUnlocker and -NoMfgUnlocker are both set' }
+if ($MfgUnlocker) { $set.VICTORY_MFG_UNLOCKER = '1' }
+elseif ($NoMfgUnlocker) { $set.VICTORY_MFG_UNLOCKER = '0' }
 
 foreach ($k in $set.Keys) { Set-Item -Path "Env:$k" -Value $set[$k] }
 
@@ -269,7 +281,8 @@ $logPath = Join-Path $runsDir "3070-$stamp.log"
 Write-Host "=== victory-scarlett RTX 3070 8GB (release, $Console, MipDrop=$MipDrop, PagePool=1) ===" -ForegroundColor Green
 if ($set.Contains('VICTORY_STREAMLINE_DIR')) {
     # (Port of Kemerd/VIctory-NVIDIA-RT 60368f8, GPL-3.0.)
-    Write-Host "DLSS $Dlss, frame generation $(if ($FrameGen -gt 0) { "${FrameGen}x" } else { 'off' }), Reflex $Reflex (NVIDIA's files: $($set.VICTORY_STREAMLINE_DIR))"
+    $mfg = if ($set.Contains('VICTORY_MFG_UNLOCKER')) { $set.VICTORY_MFG_UNLOCKER } else { 'saved' }
+    Write-Host "DLSS $Dlss, frame generation $(if ($FrameGen -gt 0) { "${FrameGen}x" } else { 'off' }), Reflex $Reflex, MFG Unlocker $mfg (NVIDIA's files: $($set.VICTORY_STREAMLINE_DIR))"
 }
 Write-Host "Log: $logPath"
 $ErrorActionPreference = 'Continue'

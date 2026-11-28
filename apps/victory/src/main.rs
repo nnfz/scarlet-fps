@@ -5,6 +5,8 @@
 
 mod census;
 mod inspect;
+#[cfg(windows)]
+mod mfg;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod replay;
 mod run;
@@ -153,12 +155,21 @@ enum Command {
         #[arg(long, default_value = "off", value_parser = DLSS_MODES)]
         dlss: String,
         /// DLSS frame generation on from the start: frames shown for each one
-        /// rendered, 2 to 6 (needs NVIDIA's files, an RTX 40 or later, and on
-        /// Series X `--dlss` too). Sets `VICTORY_FRAMEGEN=1` and
-        /// `VICTORY_FRAMEGEN_X`. (Port of Kemerd/VIctory-NVIDIA-RT 60368f8,
-        /// GPL-3.0; off unless given.)
+        /// rendered, 2 to 6 (3 and more are multi frame generation: an RTX 50,
+        /// or MFG Unlocker on an RTX 20 or 30). Needs NVIDIA's files, and on
+        /// Series X `--dlss` too. Sets `VICTORY_FRAMEGEN=1` and
+        /// `VICTORY_FRAMEGEN_X`. Off unless given.
         #[arg(long, value_parser = clap::value_parser!(u32).range(2..=6))]
         framegen: Option<u32>,
+        /// Load MFG Unlocker before Streamline, so DLSS frame generation
+        /// (2x to 6x) can run on a GeForce RTX 20 or 30. Someone else's mod;
+        /// NVIDIA does not support that. Saves the choice. `victory get-mfg`
+        /// downloads it.
+        #[arg(long)]
+        mfg_unlocker: bool,
+        /// Leave MFG Unlocker off for this start, and save that choice.
+        #[arg(long, conflicts_with = "mfg_unlocker")]
+        no_mfg_unlocker: bool,
         /// Arguments for the title, after `--` (it reads the whole command
         /// line; a title that relaunches itself passes some).
         #[arg(last = true)]
@@ -170,6 +181,12 @@ enum Command {
     Replay(replay::Replay),
     /// Show the resolved configuration and check it.
     Config,
+    /// Fetch MFG Unlocker (someone else's mod, github.com/dashdogy/MFG-Unlocker,
+    /// about 5 MB): DLSS multi frame generation on RTX 20 and 30 cards, which
+    /// NVIDIA does not support. `run --mfg-unlocker` loads it, and fetches it
+    /// by itself when the choice is on.
+    #[cfg(windows)]
+    GetMfg,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -241,6 +258,8 @@ fn main() -> Result<()> {
             console,
             dlss,
             framegen,
+            mfg_unlocker,
+            no_mfg_unlocker,
             title_args,
         } => {
             // (Port of Kemerd/VIctory-NVIDIA-RT 60368f8, GPL-3.0.) The options
@@ -256,6 +275,11 @@ fn main() -> Result<()> {
                     std::env::set_var("VICTORY_FRAMEGEN", "1");
                     std::env::set_var("VICTORY_FRAMEGEN_X", times.to_string());
                 }
+                if mfg_unlocker {
+                    std::env::set_var("VICTORY_MFG_UNLOCKER", "1");
+                } else if no_mfg_unlocker {
+                    std::env::set_var("VICTORY_MFG_UNLOCKER", "0");
+                }
             }
             victory_hle::runtime::set_title_args(title_args);
             run::run(&exe, unimplemented, strict, execute, console)
@@ -263,6 +287,8 @@ fn main() -> Result<()> {
         #[cfg(all(windows, feature = "diagnostics"))]
         Command::Replay(options) => replay::run(options),
         Command::Config => show_config(),
+        #[cfg(windows)]
+        Command::GetMfg => mfg::get(),
     }
 }
 

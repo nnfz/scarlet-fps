@@ -69,7 +69,8 @@ unless one of these is given.
 
 | Option | What it does |
 |---|---|
-| `-FrameGen 2` | DLSS Frame Generation: frames shown for each one rendered, `2` to `6` (`3` and more need an RTX 50). Needs an RTX 40 or later; on another card it logs why and stays off. Turns on `-Dlss quality` unless `-Dlss` is given. |
+| `-FrameGen 2` | DLSS Frame Generation: frames shown for each one rendered, `2` to `6`. `3` and more are multi frame generation: an RTX 50, or `-MfgUnlocker` on an RTX 20 or 30. On a card NVIDIA does not offer it for, it logs why and stays off. Turns on `-Dlss quality` unless `-Dlss` is given. |
+| `-MfgUnlocker` | Loads [MFG Unlocker](https://github.com/dashdogy/MFG-Unlocker) before Streamline, so DLSS frame generation (2x to 6x) can run on a GeForce RTX 20 or 30. Someone else's mod, not NVIDIA's and not part of this repository. The first start with it on downloads v1.7.2 (about 5 MB, checked against the SHA-256 its author published) into `%LOCALAPPDATA%\victory\mfg-unlocker`. The choice is saved in `%LOCALAPPDATA%\victory\victory-settings.txt` (`VICTORY_MFG_UNLOCKER=1`), the same line VIctory-NVIDIA's F1 menu writes, and later starts load it again. Backspace opens the mod's own menu. `-NoMfgUnlocker` saves it off. On an RTX 20 or 30 with DLSS or frame generation and no choice saved yet, the start asks once. |
 | `-Dlss quality` | DLSS in place of the title's own upscaling: `off`, `dlaa`, `quality`, `balanced` or `performance`. Works on RTX 20 and later. In Series X mode frame generation needs it. |
 | `-Reflex boost` | NVIDIA Reflex with DLSS or frame generation: `off`, `on` or `boost` (the default). |
 | `-StreamlineDir <folder>` | The folder with NVIDIA's Streamline files. Unset: looked for in `nvidia-sdk\Streamline\bin\x64` beside this repository, then under `%LOCALAPPDATA%\victory`. |
@@ -79,9 +80,16 @@ NVIDIA's files are not part of this repository. Get the Streamline SDK v2.14.16 
 `sl.reflex.dll`, `sl.pcl.dll`, `nvngx_dlss.dll`, `nvngx_dlssg.dll`). Without them the build starts as before and says
 so in its log.
 
+`victory get-mfg` downloads MFG Unlocker without starting the title. A `winmm.dll` copy of the mod beside `victory.exe` is still loaded by Windows.
+
 Example, Series X with frame generation:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\scarlet-fps.ps1 -Game "C:\path\to\your-game.exe" -Console series-x -FrameGen 2 -StreamlineDir "C:\path\to\streamline\bin\x64"
+```
+
+RTX 20 or 30, multi frame generation through the mod (4 frames shown for each one rendered):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\scarlet-fps.ps1 -Game "C:\path\to\your-game.exe" -Console series-x -FrameGen 4 -MfgUnlocker -StreamlineDir "C:\path\to\streamline\bin\x64"
 ```
 
 ## What is different from the 3070 fork

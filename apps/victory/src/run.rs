@@ -76,6 +76,11 @@ pub fn run(
         );
         asked.framegen = false;
     }
+    // MFG Unlocker (trustno1-coder/VIctory-NVIDIA): before Streamline, so a
+    // mod can answer for DLSS Frame Generation on an RTX 20 or 30.
+    if execute {
+        crate::mfg::prepare(asked.dlss || asked.framegen);
+    }
     let available = victory_hle::streamline::init(&asked);
     let upscaler = (available.dlss || available.framegen).then_some(asked.mode);
     if asked.any() {

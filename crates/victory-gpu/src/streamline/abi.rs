@@ -22,7 +22,12 @@ pub struct StructType {
 }
 
 const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> StructType {
-    StructType { data1, data2, data3, data4 }
+    StructType {
+        data1,
+        data2,
+        data3,
+        data4,
+    }
 }
 
 /// The header every chained structure starts with.
@@ -36,33 +41,129 @@ pub struct BaseStructure {
 
 impl BaseStructure {
     pub const fn new(kind: StructType, version: usize) -> Self {
-        BaseStructure { next: std::ptr::null_mut(), kind, version }
+        BaseStructure {
+            next: std::ptr::null_mut(),
+            kind,
+            version,
+        }
     }
 }
 
-pub const PREFERENCES: StructType = guid(0x1ca1_0965, 0xbf8e, 0x432b, [0x8d, 0xa1, 0x67, 0x16, 0xd8, 0x79, 0xfb, 0x14]);
-pub const RESOURCE: StructType = guid(0x3a9d_70cf, 0x2418, 0x4b72, [0x83, 0x91, 0x13, 0xf8, 0x72, 0x1c, 0x72, 0x61]);
-pub const RESOURCE_TAG: StructType = guid(0x4c6a_5aad, 0xb445, 0x496c, [0x87, 0xff, 0x1a, 0xf3, 0x84, 0x5b, 0xe6, 0x53]);
-pub const CONSTANTS: StructType = guid(0xdcd3_5ad7, 0x4e4a, 0x4bad, [0xa9, 0x0c, 0xe0, 0xc4, 0x9e, 0xb2, 0x3a, 0xfe]);
-pub const VIEWPORT_HANDLE: StructType = guid(0x171b_6435, 0x9b3c, 0x4fc8, [0x99, 0x94, 0xfb, 0xe5, 0x25, 0x69, 0xaa, 0xa4]);
-pub const FEATURE_VERSION: StructType = guid(0x6d5b_51f0, 0x076b, 0x486d, [0x99, 0x95, 0x5a, 0x56, 0x10, 0x43, 0xf5, 0xc1]);
-pub const ADAPTER_INFO: StructType = guid(0x0677_315f, 0xa746, 0x4492, [0x9f, 0x42, 0xcb, 0x61, 0x42, 0xc9, 0xc3, 0xd4]);
-pub const FEATURE_REQUIREMENTS: StructType =
-    guid(0x6671_4097, 0xac6d, 0x4bc6, [0x89, 0x15, 0x1e, 0x0f, 0x55, 0xa6, 0xb6, 0x1f]);
-pub const DLSS_OPTIONS: StructType = guid(0x6ac8_26e4, 0x4c61, 0x4101, [0xa9, 0x2d, 0x63, 0x8d, 0x42, 0x10, 0x57, 0xb8]);
-pub const DLSS_OPTIMAL_SETTINGS: StructType =
-    guid(0xef1d_0957, 0xfd58, 0x4df7, [0xb5, 0x04, 0x8b, 0x69, 0xd8, 0xaa, 0x6b, 0x76]);
+pub const PREFERENCES: StructType = guid(
+    0x1ca1_0965,
+    0xbf8e,
+    0x432b,
+    [0x8d, 0xa1, 0x67, 0x16, 0xd8, 0x79, 0xfb, 0x14],
+);
+pub const RESOURCE: StructType = guid(
+    0x3a9d_70cf,
+    0x2418,
+    0x4b72,
+    [0x83, 0x91, 0x13, 0xf8, 0x72, 0x1c, 0x72, 0x61],
+);
+pub const RESOURCE_TAG: StructType = guid(
+    0x4c6a_5aad,
+    0xb445,
+    0x496c,
+    [0x87, 0xff, 0x1a, 0xf3, 0x84, 0x5b, 0xe6, 0x53],
+);
+pub const CONSTANTS: StructType = guid(
+    0xdcd3_5ad7,
+    0x4e4a,
+    0x4bad,
+    [0xa9, 0x0c, 0xe0, 0xc4, 0x9e, 0xb2, 0x3a, 0xfe],
+);
+pub const VIEWPORT_HANDLE: StructType = guid(
+    0x171b_6435,
+    0x9b3c,
+    0x4fc8,
+    [0x99, 0x94, 0xfb, 0xe5, 0x25, 0x69, 0xaa, 0xa4],
+);
+pub const FEATURE_VERSION: StructType = guid(
+    0x6d5b_51f0,
+    0x076b,
+    0x486d,
+    [0x99, 0x95, 0x5a, 0x56, 0x10, 0x43, 0xf5, 0xc1],
+);
+pub const ADAPTER_INFO: StructType = guid(
+    0x0677_315f,
+    0xa746,
+    0x4492,
+    [0x9f, 0x42, 0xcb, 0x61, 0x42, 0xc9, 0xc3, 0xd4],
+);
+pub const FEATURE_REQUIREMENTS: StructType = guid(
+    0x6671_4097,
+    0xac6d,
+    0x4bc6,
+    [0x89, 0x15, 0x1e, 0x0f, 0x55, 0xa6, 0xb6, 0x1f],
+);
+pub const DLSS_OPTIONS: StructType = guid(
+    0x6ac8_26e4,
+    0x4c61,
+    0x4101,
+    [0xa9, 0x2d, 0x63, 0x8d, 0x42, 0x10, 0x57, 0xb8],
+);
+pub const DLSS_OPTIMAL_SETTINGS: StructType = guid(
+    0xef1d_0957,
+    0xfd58,
+    0x4df7,
+    [0xb5, 0x04, 0x8b, 0x69, 0xd8, 0xaa, 0x6b, 0x76],
+);
 // the ray reconstruction (sl_dlss_d.h) structure ids.
-pub const DLSSD_OPTIONS: StructType = guid(0x0ad8_7504, 0x774e, 0x4bf3, [0x96, 0x33, 0xa4, 0x4d, 0x1f, 0x7f, 0x9c, 0xb8]);
-pub const DLSSD_OPTIMAL_SETTINGS: StructType =
-    guid(0xfbd0_c637, 0xa28f, 0x41f2, [0xbc, 0x91, 0xb4, 0x21, 0xfa, 0xee, 0x8e, 0x1e]);
-pub const DLSSD_STATE: StructType = guid(0x7187_3c14, 0xf8ca, 0x4767, [0x9e, 0xaf, 0x3b, 0x43, 0x93, 0xea, 0x98, 0xfa]);
-pub const DLSSG_OPTIONS: StructType = guid(0xfac5_f1cb, 0x2dfd, 0x4f36, [0xa1, 0xe6, 0x3a, 0x9e, 0x86, 0x52, 0x56, 0xc5]);
-pub const DLSSG_STATE: StructType = guid(0xcc8a_c8e1, 0xa179, 0x44f5, [0x97, 0xfa, 0xe7, 0x41, 0x12, 0xf9, 0xbc, 0x61]);
-pub const REFLEX_OPTIONS: StructType = guid(0xf03a_f81a, 0x6d0b, 0x4902, [0xa6, 0x51, 0xc4, 0x96, 0x5e, 0x21, 0x54, 0x34]);
-pub const REFLEX_REPORT: StructType = guid(0x0d56_9b37, 0xa1c8, 0x4453, [0xbe, 0x4d, 0x40, 0xf4, 0xde, 0x57, 0x95, 0x2b]);
-pub const REFLEX_REPORT2: StructType = guid(0x68bb_0632, 0x5e1c, 0x402b, [0x89, 0x9d, 0xb4, 0x9f, 0x63, 0x3c, 0x56, 0xc2]);
-pub const REFLEX_STATE: StructType = guid(0xf0bb_5985, 0xdaf9, 0x4728, [0xb2, 0xfd, 0xae, 0x80, 0xa2, 0xbd, 0x79, 0x89]);
+pub const DLSSD_OPTIONS: StructType = guid(
+    0x0ad8_7504,
+    0x774e,
+    0x4bf3,
+    [0x96, 0x33, 0xa4, 0x4d, 0x1f, 0x7f, 0x9c, 0xb8],
+);
+pub const DLSSD_OPTIMAL_SETTINGS: StructType = guid(
+    0xfbd0_c637,
+    0xa28f,
+    0x41f2,
+    [0xbc, 0x91, 0xb4, 0x21, 0xfa, 0xee, 0x8e, 0x1e],
+);
+pub const DLSSD_STATE: StructType = guid(
+    0x7187_3c14,
+    0xf8ca,
+    0x4767,
+    [0x9e, 0xaf, 0x3b, 0x43, 0x93, 0xea, 0x98, 0xfa],
+);
+pub const DLSSG_OPTIONS: StructType = guid(
+    0xfac5_f1cb,
+    0x2dfd,
+    0x4f36,
+    [0xa1, 0xe6, 0x3a, 0x9e, 0x86, 0x52, 0x56, 0xc5],
+);
+pub const DLSSG_STATE: StructType = guid(
+    0xcc8a_c8e1,
+    0xa179,
+    0x44f5,
+    [0x97, 0xfa, 0xe7, 0x41, 0x12, 0xf9, 0xbc, 0x61],
+);
+pub const REFLEX_OPTIONS: StructType = guid(
+    0xf03a_f81a,
+    0x6d0b,
+    0x4902,
+    [0xa6, 0x51, 0xc4, 0x96, 0x5e, 0x21, 0x54, 0x34],
+);
+pub const REFLEX_REPORT: StructType = guid(
+    0x0d56_9b37,
+    0xa1c8,
+    0x4453,
+    [0xbe, 0x4d, 0x40, 0xf4, 0xde, 0x57, 0x95, 0x2b],
+);
+pub const REFLEX_REPORT2: StructType = guid(
+    0x68bb_0632,
+    0x5e1c,
+    0x402b,
+    [0x89, 0x9d, 0xb4, 0x9f, 0x63, 0x3c, 0x56, 0xc2],
+);
+pub const REFLEX_STATE: StructType = guid(
+    0xf0bb_5985,
+    0xdaf9,
+    0x4728,
+    [0xb2, 0xfd, 0xae, 0x80, 0xa2, 0xbd, 0x79, 0x89],
+);
 
 /// `sl::kSDKVersion` of the headers mirrored here (2.14.16).
 pub const SDK_VERSION: u64 = (2 << 48) | (14 << 32) | (16 << 16) | 0xfedc;
@@ -284,7 +385,12 @@ pub struct Extent {
 impl Extent {
     /// The top left `size` of a resource.
     pub const fn sized(size: [u32; 2]) -> Self {
-        Extent { top: 0, left: 0, width: size[0], height: size[1] }
+        Extent {
+            top: 0,
+            left: 0,
+            width: size[0],
+            height: size[1],
+        }
     }
 }
 
@@ -301,7 +407,13 @@ pub struct ResourceTag {
 
 impl ResourceTag {
     pub fn new(resource: *mut Resource, kind: u32, lifecycle: u32, extent: Extent) -> Self {
-        ResourceTag { base: BaseStructure::new(RESOURCE_TAG, 1), resource, kind, lifecycle, extent }
+        ResourceTag {
+            base: BaseStructure::new(RESOURCE_TAG, 1),
+            resource,
+            kind,
+            lifecycle,
+            extent,
+        }
     }
 }
 
@@ -350,7 +462,10 @@ pub struct ViewportHandle {
 
 impl ViewportHandle {
     pub const fn new(value: u32) -> Self {
-        ViewportHandle { base: BaseStructure::new(VIEWPORT_HANDLE, 1), value }
+        ViewportHandle {
+            base: BaseStructure::new(VIEWPORT_HANDLE, 1),
+            value,
+        }
     }
 }
 
@@ -571,7 +686,10 @@ pub struct DlssdState {
 
 impl Default for DlssdState {
     fn default() -> Self {
-        DlssdState { base: BaseStructure::new(DLSSD_STATE, 1), estimated_vram_usage_in_bytes: 0 }
+        DlssdState {
+            base: BaseStructure::new(DLSSD_STATE, 1),
+            estimated_vram_usage_in_bytes: 0,
+        }
     }
 }
 
@@ -787,8 +905,11 @@ impl ReflexState {
     /// A state to fill, every report in it with its own header as the
     /// header's constructors make them. Boxed: it is 12,848 bytes.
     pub fn new() -> Box<Self> {
-        let report2 =
-            ReflexReport2 { base: BaseStructure::new(REFLEX_REPORT2, 1), camera_constructed_time: 0, cross_adapter_copy_time_us: 0 };
+        let report2 = ReflexReport2 {
+            base: BaseStructure::new(REFLEX_REPORT2, 1),
+            camera_constructed_time: 0,
+            cross_adapter_copy_time_us: 0,
+        };
         Box::new(ReflexState {
             base: BaseStructure::new(REFLEX_STATE, 2),
             low_latency_available: 0,
@@ -810,28 +931,44 @@ pub type SlInit = unsafe extern "C" fn(*const Preferences, u64) -> i32;
 pub type SlShutdown = unsafe extern "C" fn() -> i32;
 pub type SlIsFeatureSupported = unsafe extern "C" fn(u32, *const AdapterInfo) -> i32;
 pub type SlSetFeatureLoaded = unsafe extern "C" fn(u32, bool) -> i32;
-pub type SlEvaluateFeature =
-    unsafe extern "C" fn(u32, *const FrameToken, *const *const BaseStructure, u32, *mut c_void) -> i32;
+pub type SlEvaluateFeature = unsafe extern "C" fn(
+    u32,
+    *const FrameToken,
+    *const *const BaseStructure,
+    u32,
+    *mut c_void,
+) -> i32;
 pub type SlFreeResources = unsafe extern "C" fn(u32, *const ViewportHandle) -> i32;
-pub type SlSetTagForFrame =
-    unsafe extern "C" fn(*const FrameToken, *const ViewportHandle, *const ResourceTag, u32, *mut c_void) -> i32;
+pub type SlSetTagForFrame = unsafe extern "C" fn(
+    *const FrameToken,
+    *const ViewportHandle,
+    *const ResourceTag,
+    u32,
+    *mut c_void,
+) -> i32;
 pub type SlGetFeatureRequirements = unsafe extern "C" fn(u32, *mut FeatureRequirements) -> i32;
 pub type SlGetFeatureVersion = unsafe extern "C" fn(u32, *mut FeatureVersion) -> i32;
 pub type SlUpgradeInterface = unsafe extern "C" fn(*mut *mut c_void) -> i32;
-pub type SlSetConstants = unsafe extern "C" fn(*const Constants, *const FrameToken, *const ViewportHandle) -> i32;
+pub type SlSetConstants =
+    unsafe extern "C" fn(*const Constants, *const FrameToken, *const ViewportHandle) -> i32;
 pub type SlGetNativeInterface = unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> i32;
 pub type SlGetFeatureFunction = unsafe extern "C" fn(u32, *const c_char, *mut *mut c_void) -> i32;
 pub type SlGetNewFrameToken = unsafe extern "C" fn(*mut *mut FrameToken, *const u32) -> i32;
 pub type SlSetD3DDevice = unsafe extern "C" fn(*mut c_void) -> i32;
 
 // Per-feature functions (`slGetFeatureFunction`).
-pub type SlDlssGetOptimalSettings = unsafe extern "C" fn(*const DlssOptions, *mut DlssOptimalSettings) -> i32;
+pub type SlDlssGetOptimalSettings =
+    unsafe extern "C" fn(*const DlssOptions, *mut DlssOptimalSettings) -> i32;
 pub type SlDlssSetOptions = unsafe extern "C" fn(*const ViewportHandle, *const DlssOptions) -> i32;
-pub type SlDlssdGetOptimalSettings = unsafe extern "C" fn(*const DlssdOptions, *mut DlssdOptimalSettings) -> i32;
-pub type SlDlssdSetOptions = unsafe extern "C" fn(*const ViewportHandle, *const DlssdOptions) -> i32;
+pub type SlDlssdGetOptimalSettings =
+    unsafe extern "C" fn(*const DlssdOptions, *mut DlssdOptimalSettings) -> i32;
+pub type SlDlssdSetOptions =
+    unsafe extern "C" fn(*const ViewportHandle, *const DlssdOptions) -> i32;
 pub type SlDlssdGetState = unsafe extern "C" fn(*const ViewportHandle, *mut DlssdState) -> i32;
-pub type SlDlssgSetOptions = unsafe extern "C" fn(*const ViewportHandle, *const DlssgOptions) -> i32;
-pub type SlDlssgGetState = unsafe extern "C" fn(*const ViewportHandle, *mut DlssgState, *const DlssgOptions) -> i32;
+pub type SlDlssgSetOptions =
+    unsafe extern "C" fn(*const ViewportHandle, *const DlssgOptions) -> i32;
+pub type SlDlssgGetState =
+    unsafe extern "C" fn(*const ViewportHandle, *mut DlssgState, *const DlssgOptions) -> i32;
 pub type SlReflexSetOptions = unsafe extern "C" fn(*const ReflexOptions) -> i32;
 pub type SlReflexSleep = unsafe extern "C" fn(*const FrameToken) -> i32;
 pub type SlReflexGetState = unsafe extern "C" fn(*mut ReflexState) -> i32;
@@ -881,7 +1018,11 @@ pub fn result_name(code: i32) -> &'static str {
         "invalid state",
         "warning: out of VRAM",
     ];
-    usize::try_from(code).ok().and_then(|i| NAMES.get(i)).copied().unwrap_or("unknown result")
+    usize::try_from(code)
+        .ok()
+        .and_then(|i| NAMES.get(i))
+        .copied()
+        .unwrap_or("unknown result")
 }
 
 #[cfg(test)]
@@ -899,7 +1040,10 @@ mod tests {
         assert_eq!(offset_of!(Resource, reserved), 106);
         assert_eq!(offset_of!(Constants, motion_vectors_jittered), 450);
         assert_eq!(offset_of!(FeatureVersion, version_ngx), 44);
-        assert_eq!(offset_of!(FeatureRequirements, vk_num_optical_flow_queues_required), 176);
+        assert_eq!(
+            offset_of!(FeatureRequirements, vk_num_optical_flow_queues_required),
+            176
+        );
         assert_eq!(offset_of!(AdapterInfo, vk_physical_device), 48);
     }
 
@@ -909,7 +1053,10 @@ mod tests {
         assert_eq!(offset_of!(Constants, jitter_offset), 352);
         assert_eq!(offset_of!(Constants, camera_near), 424);
         assert_eq!(offset_of!(Constants, depth_inverted), 444);
-        assert_eq!(offset_of!(Constants, min_relative_linear_depth_object_separation), 452);
+        assert_eq!(
+            offset_of!(Constants, min_relative_linear_depth_object_separation),
+            452
+        );
         assert_eq!(size_of::<Constants>(), 456);
         assert_eq!(size_of::<ViewportHandle>(), 40);
         assert_eq!(offset_of!(DlssOptions, color_buffers_hdr), 56);
@@ -922,7 +1069,10 @@ mod tests {
         assert_eq!(offset_of!(DlssgOptions, dynamic_target_frame_rate), 116);
         assert_eq!(size_of::<DlssgOptions>(), 120);
         assert_eq!(offset_of!(DlssgState, num_frames_actually_presented), 48);
-        assert_eq!(offset_of!(DlssgState, inputs_processing_completion_fence), 64);
+        assert_eq!(
+            offset_of!(DlssgState, inputs_processing_completion_fence),
+            64
+        );
         assert_eq!(offset_of!(DlssgState, is_dynamic_mfg_supported), 80);
         assert_eq!(offset_of!(ReflexOptions, virtual_key), 42);
         assert_eq!(size_of::<ReflexOptions>(), 48);
@@ -936,7 +1086,10 @@ mod tests {
         assert_eq!(offset_of!(ReflexState, latency_report_available), 33);
         assert_eq!(offset_of!(ReflexState, stats_window_message), 36);
         assert_eq!(offset_of!(ReflexState, frame_report), 40);
-        assert_eq!(offset_of!(ReflexState, flash_indicator_driver_controlled), 9768);
+        assert_eq!(
+            offset_of!(ReflexState, flash_indicator_driver_controlled),
+            9768
+        );
         assert_eq!(offset_of!(ReflexState, frame_report2), 9776);
         assert_eq!(size_of::<ReflexState>(), 12848);
         assert_eq!(size_of::<Resource>(), 112);
@@ -973,11 +1126,21 @@ mod tests {
             assert!(m.iter().flatten().all(|&v| v == INVALID_FLOAT));
         }
         assert_eq!(
-            [o.dlaa_preset, o.quality_preset, o.balanced_preset, o.performance_preset, o.ultra_performance_preset, o.ultra_quality_preset],
+            [
+                o.dlaa_preset,
+                o.quality_preset,
+                o.balanced_preset,
+                o.performance_preset,
+                o.ultra_performance_preset,
+                o.ultra_quality_preset
+            ],
             [0; 6]
         );
         assert_eq!(buffer_name(BUFFER_ALBEDO), "diffuse albedo");
-        assert_eq!(buffer_name(BUFFER_NORMAL_ROUGHNESS), "normals and roughness");
+        assert_eq!(
+            buffer_name(BUFFER_NORMAL_ROUGHNESS),
+            "normals and roughness"
+        );
         assert_eq!(buffer_name(9999), "?");
     }
 
